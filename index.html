@@ -318,7 +318,7 @@ function buildTargetDates(holidays){
     const d = new Date(today);
     d.setDate(d.getDate() + i);
     const dow = d.getDay();
-    const iso = d.toISOString().slice(0,10);
+    const iso = localISODate(d);
     if (dow === 0 || dow === 6) continue;      // 土日
     if (holidays[iso]) continue;                // 祝日
     dates.push(d);
@@ -378,13 +378,21 @@ function toMinutesOfDay(dtStr){
 function dateKeyOf(dtStr){
   return dtStr.split("T")[0];
 }
+// ブラウザのローカル日付（JST想定）をそのまま "YYYY-MM-DD" にする。
+// toISOString() はUTC変換で日付がずれるため、日付キーの生成には使わない。
+function localISODate(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return y + "-" + m + "-" + day;
+}
 
 /* ============================================================
    1日分の busy 区間から free 区間を計算
    ============================================================ */
 function computeFreeForDay(dateObj, eventsOfDay){
-  const iso = dateObj.toISOString().slice(0,10);
-  const isToday = iso === new Date().toISOString().slice(0,10);
+  const iso = localISODate(dateObj);
+  const isToday = iso === localISODate(new Date());
 
   let windowStart = WINDOW_START_MIN;
   if (isToday){
@@ -550,7 +558,7 @@ async function runFlow(){
     const events = await fetchEvents(token, rangeStart, rangeEnd);
 
     const dayResults = targetDates.map(dateObj => {
-      const iso = dateObj.toISOString().slice(0,10);
+      const iso = localISODate(dateObj);
       const eventsOfDay = events.filter(ev => {
         const sKey = dateKeyOf(ev.start.dateTime);
         const eKey = dateKeyOf(ev.end.dateTime);
