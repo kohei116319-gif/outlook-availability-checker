@@ -550,23 +550,19 @@ async function runFlow(){
       return;
     }
 
-    const rangeStart = new Date(targetDates[0]);
-    rangeStart.setHours(0,0,0,0);
-    const rangeEnd = new Date(targetDates[targetDates.length-1]);
-    rangeEnd.setHours(23,59,59,0);
-
-    const events = await fetchEvents(token, rangeStart, rangeEnd);
-
-    const dayResults = targetDates.map(dateObj => {
-      const iso = localISODate(dateObj);
-      const eventsOfDay = events.filter(ev => {
-        const sKey = dateKeyOf(ev.start.dateTime);
-        const eKey = dateKeyOf(ev.end.dateTime);
-        return sKey <= iso && eKey >= iso;
-      });
+    // 日ごとに個別に取得する（範囲まとめて取得すると日付の突き合わせでズレる事故が
+    // 起きやすいため、1日単位でGraphに問い合わせて確実に一致させる）
+    const dayResults = [];
+    for (const dateObj of targetDates){
+      setStatus("on", "予定表を取得中…（" + (dateObj.getMonth()+1) + "/" + dateObj.getDate() + "）");
+      const dayStart = new Date(dateObj);
+      dayStart.setHours(0,0,0,0);
+      const dayEnd = new Date(dateObj);
+      dayEnd.setHours(23,59,59,999);
+      const eventsOfDay = await fetchEvents(token, dayStart, dayEnd);
       const { free, windowStart, windowEnd } = computeFreeForDay(dateObj, eventsOfDay);
-      return { dateObj, free, windowStart, windowEnd };
-    });
+      dayResults.push({ dateObj, free, windowStart, windowEnd });
+    }
 
     setStatus("on", (account.username || "サインイン中") + " ・ 更新完了");
     renderResults(dayResults);
