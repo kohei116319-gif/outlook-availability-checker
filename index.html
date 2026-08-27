@@ -364,8 +364,18 @@ function classifyEvent(ev){
   if (ev.isCancelled) return "ignore";
   if (containsAny(ev.subject, BLOCK_KEYWORDS)) return "block";
   if (containsAny(ev.subject, IGNORE_KEYWORDS)) return "ignore";
-  const others = (ev.attendees || []).length;
-  if (others === 0) return "ignore";
+  // 件名に「商談」「お打ち合わせ」が入っていれば、参加者欄のデータが不完全でも
+  // 実予定として必ずブロックする（ただし「商談枠」という無視対象は除く）。
+  const subj = ev.subject || "";
+  const isRealMeetingBySubject =
+    (subj.includes("商談") && !subj.includes("商談枠")) || subj.includes("お打ち合わせ");
+  if (isRealMeetingBySubject) return "block";
+  // attendees が null/未設定 → 参加者欄を使っていない実予定（例：クライアント名を件名にだけ
+  // 書いて参加者を追加していない商談）とみなし、ブロック対象とする。
+  // attendees が配列で 1人以下（自分のみ）なら、自分だけの内部タスクとして無視する。
+  if (ev.attendees == null) return "block";
+  const others = ev.attendees.length;
+  if (others <= 1) return "ignore";
   return "block";
 }
 
